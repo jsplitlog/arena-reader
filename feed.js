@@ -52,6 +52,22 @@ const FILTER_DROPDOWNS = {
   },
 };
 
+// Words for muting. shared/words.json holds the same ones for every version.
+const MUTE_WORDS = {
+  list: 'Muted',
+  mute: 'Mute',
+  unmute: 'Unmute',
+  unmuteAll: 'Unmute All',
+  undo: 'Undo',
+  emptyTitle: 'Nothing muted',
+  emptyText: 'Mute a site, person or channel from a block’s menu.',
+  kinds: {
+    domains: { one: 'Site', many: 'Sites' },
+    users: { one: 'Person', many: 'People' },
+    channels: { one: 'Channel', many: 'Channels' },
+  },
+};
+
 function searchUrl({ scope, sort, type }, page) {
   const isPopular = sort === 'popular';
   const params = new URLSearchParams({
@@ -133,7 +149,7 @@ function channelUrl(ch) {
 // Only the tests have `module`. In the page, these are plain globals for app.js.
 if (typeof module !== 'undefined') {
   module.exports = {
-    PER_PAGE, DEFAULT_SCOPE, DEFAULT_SORT, DEFAULT_TYPE, FILTER_DROPDOWNS,
+    PER_PAGE, DEFAULT_SCOPE, DEFAULT_SORT, DEFAULT_TYPE, FILTER_DROPDOWNS, MUTE_WORDS,
     searchUrl, hasMorePages, domainHost, isMuted, connectionsUrl, connectionInfo, channelUrl,
   };
 }

@@ -8,5 +8,19 @@
     "Attachment": "Attachments",
     "Text": "Text",
     "Block": "All"
+  },
+  "mute": {
+    "list": "Muted",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "unmuteAll": "Unmute All",
+    "undo": "Undo",
+    "emptyTitle": "Nothing muted",
+    "emptyText": "Mute a site, person or channel from a block’s menu.",
+    "kinds": {
+      "domains": { "one": "Site", "many": "Sites" },
+      "users": { "one": "Person", "many": "People" },
+      "channels": { "one": "Channel", "many": "Channels" }
+    }
   }
 }

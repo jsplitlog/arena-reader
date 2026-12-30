@@ -186,8 +186,8 @@ function showToast(message, type = 'mute', onUndo = null) {
     const undoBtn = document.createElement('button');
     undoBtn.type = 'button';
     undoBtn.className = 'toast-undo';
-    undoBtn.setAttribute('aria-label', 'Undo');
-    undoBtn.title = 'Undo';
+    undoBtn.setAttribute('aria-label', MUTE_WORDS.undo);
+    undoBtn.title = MUTE_WORDS.undo;
     undoBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>`;
     undoBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -389,64 +389,32 @@ function isItemFiltered(domain, slug, channel) {
   return isMuted(state.filters, domain, slug, channel);
 }
 
-function filterDomain(domain, displayName) {
-  if (!domain) return;
-  filtersBackup = null;
-  state.filters.domains[domain] = displayName || domain;
+function muteCount() {
+  const { domains, users, channels } = state.filters;
+  return [domains, users, channels].reduce((n, kind) => n + Object.keys(kind).length, 0);
+}
+
+// `kind` is a key of state.filters: 'domains', 'users' or 'channels'.
+function mute(kind, key, name) {
+  if (!key) return;
+  mutesBackup = null;
+  // An empty list has no On/Off, so the first mute always turns them on.
+  if (muteCount() === 0) state.filters.enabled = true;
+  state.filters[kind][key] = name || key;
   saveFilters();
   applyFilters({ animate: true });
   renderFilterUI();
-  showToast(displayName || domain, 'mute', () => unfilterDomain(domain));
+  showToast(`Muted ${name || key}`, 'mute', () => unmute(kind, key));
 }
 
-function unfilterDomain(domain) {
-  filtersBackup = null;
-  const label = state.filters.domains[domain];
-  delete state.filters.domains[domain];
+function unmute(kind, key) {
+  mutesBackup = null;
+  const name = state.filters[kind][key];
+  delete state.filters[kind][key];
   saveFilters();
   applyFilters();
   renderFilterUI();
-  showToast((typeof label === 'string' && label) || domain, 'unmute');
-}
-
-function filterUser(slug, name) {
-  if (!slug) return;
-  filtersBackup = null;
-  state.filters.users[slug] = name || slug;
-  saveFilters();
-  applyFilters({ animate: true });
-  renderFilterUI();
-  showToast(name || slug, 'mute', () => unfilterUser(slug));
-}
-
-function unfilterUser(slug) {
-  filtersBackup = null;
-  const label = state.filters.users[slug];
-  delete state.filters.users[slug];
-  saveFilters();
-  applyFilters();
-  renderFilterUI();
-  showToast(label || slug, 'unmute');
-}
-
-function filterChannel(slug, title) {
-  if (!slug) return;
-  filtersBackup = null;
-  state.filters.channels[slug] = title || slug;
-  saveFilters();
-  applyFilters({ animate: true });
-  renderFilterUI();
-  showToast(title || slug, 'mute', () => unfilterChannel(slug));
-}
-
-function unfilterChannel(slug) {
-  filtersBackup = null;
-  const label = state.filters.channels[slug];
-  delete state.filters.channels[slug];
-  saveFilters();
-  applyFilters();
-  renderFilterUI();
-  showToast(label || slug, 'unmute');
+  showToast(`Unmuted ${(typeof name === 'string' && name) || key}`, 'unmute');
 }
 
 function applyFilters(opts) {
@@ -498,7 +466,8 @@ function animateItemOut(item, index) {
 // Animate the nav filter badge as the active-filter count changes: a one-shot
 // pop on increment/decrement, a fade-out when it returns to 0. The first call
 // (page load) sets the value without animating (skip-animation-on-load).
-let filtersBackup = null;
+// The list as it was before Unmute All, until the menu closes.
+let mutesBackup = null;
 let badgePrevCount = 0;
 let badgeInitialized = false;
 function updateFilterBadge(count) {
@@ -544,63 +513,40 @@ function updateFilterBadge(count) {
 }
 
 function renderFilterUI() {
-  const domainKeys = Object.keys(state.filters.domains);
-  const userKeys = Object.keys(state.filters.users);
-  const channelKeys = Object.keys(state.filters.channels);
-  const count = domainKeys.length + userKeys.length + channelKeys.length;
+  const count = muteCount();
 
   updateFilterBadge(count);
   el.filterCount.classList.toggle('disabled', !state.filters.enabled);
   el.filterToggle.textContent = state.filters.enabled ? 'On' : 'Off';
-  if (count > 0) {
-    el.filterReset.textContent = 'Reset';
-    el.filterReset.hidden = false;
-  } else if (filtersBackup) {
-    el.filterReset.textContent = 'Undo';
-    el.filterReset.hidden = false;
-  } else {
-    el.filterReset.hidden = true;
-  }
+  el.filterToggle.setAttribute('aria-label', `Hide muted blocks: ${state.filters.enabled ? 'on' : 'off'}`);
+  el.filterToggle.hidden = count === 0;
+  el.filterReset.textContent = count > 0 ? MUTE_WORDS.unmuteAll : MUTE_WORDS.undo;
+  el.filterReset.hidden = count === 0 && !mutesBackup;
 
   el.filterList.innerHTML = '';
 
   if (count === 0) {
     const empty = document.createElement('div');
     empty.className = 'filter-empty';
-    empty.textContent = 'No filters created.\n\nFilters mute domains, users, and channels.';
+    for (const text of [`${MUTE_WORDS.emptyTitle}.`, MUTE_WORDS.emptyText]) {
+      const line = document.createElement('p');
+      line.textContent = text;
+      empty.appendChild(line);
+    }
     el.filterList.appendChild(empty);
   }
 
-  if (domainKeys.length) {
+  for (const kind of ['domains', 'users', 'channels']) {
+    const keys = Object.keys(state.filters[kind]).sort();
+    if (!keys.length) continue;
     const heading = document.createElement('div');
     heading.className = 'filter-section-label';
-    heading.textContent = 'Domains';
+    heading.textContent = MUTE_WORDS.kinds[kind].many;
     el.filterList.appendChild(heading);
-    for (const d of domainKeys.sort()) {
-      const label = typeof state.filters.domains[d] === 'string' ? state.filters.domains[d] : d;
-      el.filterList.appendChild(filterRow(label, () => unfilterDomain(d), true, d));
-    }
-  }
-
-  if (userKeys.length) {
-    const heading = document.createElement('div');
-    heading.className = 'filter-section-label';
-    heading.textContent = 'Users';
-    el.filterList.appendChild(heading);
-    for (const slug of userKeys.sort()) {
-      const name = state.filters.users[slug] || slug;
-      el.filterList.appendChild(filterRow(name, () => unfilterUser(slug)));
-    }
-  }
-
-  if (channelKeys.length) {
-    const heading = document.createElement('div');
-    heading.className = 'filter-section-label';
-    heading.textContent = 'Channels';
-    el.filterList.appendChild(heading);
-    for (const slug of channelKeys.sort()) {
-      const title = state.filters.channels[slug] || slug;
-      el.filterList.appendChild(filterRow(title, () => unfilterChannel(slug)));
+    for (const key of keys) {
+      const name = state.filters[kind][key];
+      el.filterList.appendChild(filterRow(typeof name === 'string' && name ? name : key,
+        () => unmute(kind, key), kind === 'domains', key));
     }
   }
 }
@@ -622,8 +568,8 @@ function filterRow(label, onRemove, isDomain, host) {
   btn.type = 'button';
   btn.className = 'filter-remove';
   btn.innerHTML = X_ICON;
-  btn.setAttribute('aria-label', `Remove filter ${label}`);
-  btn.title = 'Remove filter';
+  btn.setAttribute('aria-label', `${MUTE_WORDS.unmute} ${label}`);
+  btn.title = MUTE_WORDS.unmute;
   btn.addEventListener('click', onRemove);
   row.appendChild(btn);
 
@@ -732,25 +678,32 @@ function buildFilterDropdown(key) {
   return { wrap, btn, setValue, currentLabel: () => labelSpan.textContent };
 }
 
-// A label + value row in the per-item actions menu. The trailing icon
-// button adds the filter (+).
-function actionsMenuRow(menu, sectionLabel, value, isFiltered, onAdd, onRemove) {
+// A label + name row in a block's mute menu. + mutes, and × unmutes a name
+// that's already muted, which only shows while mutes are off.
+function actionsMenuRow(menu, kind, key, name) {
   const label = document.createElement('span');
   label.className = 'actions-menu-label';
-  label.textContent = sectionLabel;
+  label.textContent = MUTE_WORDS.kinds[kind].one;
   menu.appendChild(label);
   const row = document.createElement('div');
   row.className = 'actions-menu-row';
   const span = document.createElement('span');
-  span.textContent = value;
+  span.textContent = name;
   row.appendChild(span);
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.innerHTML = PLUS_ICON;
-  btn.setAttribute('aria-label', `Mute ${value}`);
-  btn.title = 'Mute';
+  const isInList = () => Object.hasOwn(state.filters[kind], key);
+  const update = () => {
+    const word = isInList() ? MUTE_WORDS.unmute : MUTE_WORDS.mute;
+    btn.innerHTML = isInList() ? X_ICON : PLUS_ICON;
+    btn.setAttribute('aria-label', `${word} ${name}`);
+    btn.title = word;
+  };
+  update();
+  menu.addEventListener('beforetoggle', update);
   btn.addEventListener('click', () => {
-    onAdd();
+    if (isInList()) unmute(kind, key);
+    else mute(kind, key, name);
     menu.hidePopover();
   });
   row.appendChild(btn);
@@ -768,6 +721,7 @@ const SUPPORTS_ANCHOR = CSS.supports('anchor-name: --a');
 // `joined` mirrors the CSS Pulldown seam: instead of floating 4px off a
 // right-aligned edge, the panel spans the trigger exactly and overlaps its
 // border by 1px, so the two boxes read as one with a single seam line.
+// 'right' joins the same way but keeps the panel's own width.
 function anchorFallback(btn, pop, dir, joined = false) {
   if (SUPPORTS_ANCHOR) return;
   pop.addEventListener('toggle', (e) => {
@@ -779,12 +733,12 @@ function anchorFallback(btn, pop, dir, joined = false) {
     const spaceUnit = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-1')) || 4;
     const gap = joined ? -1 : spaceUnit;
     pop.style.position = 'fixed';
-    if (joined) {
+    if (joined === true) {
       pop.style.left = `${r.left}px`;
       pop.style.right = `${window.innerWidth - r.right}px`;
     } else {
       pop.style.left = 'auto';
-      pop.style.right = `${Math.max(4, window.innerWidth - r.right)}px`;
+      pop.style.right = `${joined ? window.innerWidth - r.right : Math.max(4, window.innerWidth - r.right)}px`;
     }
     if (d === 'up') {
       pop.style.top = 'auto';
@@ -940,7 +894,8 @@ function renderItem(b) {
     const actBtn = document.createElement('button');
     actBtn.type = 'button';
     actBtn.className = 'item-actions-btn';
-    actBtn.setAttribute('aria-label', 'Actions');
+    actBtn.setAttribute('aria-label', MUTE_WORDS.mute);
+    actBtn.title = MUTE_WORDS.mute;
     actBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
     actions.appendChild(actBtn);
 
@@ -951,18 +906,12 @@ function renderItem(b) {
     actMenu.style.setProperty('position-anchor', `--act-${b.id}`);
     actBtn.style.setProperty('anchor-name', `--act-${b.id}`);
     actBtn.setAttribute('popovertarget', actMenu.id);
-    anchorFallback(actBtn, actMenu, 'up');
+    anchorFallback(actBtn, actMenu, 'up', 'right');
     if (domain) {
-      actionsMenuRow(actMenu, 'Domain', domainDisplay,
-        () => state.filters.domains[domain] !== undefined,
-        () => filterDomain(domain, domainDisplay),
-        () => unfilterDomain(domain));
+      actionsMenuRow(actMenu, 'domains', domain, domainDisplay);
     }
     if (slug) {
-      actionsMenuRow(actMenu, 'User', name,
-        () => state.filters.users[slug] !== undefined,
-        () => filterUser(slug, name),
-        () => unfilterUser(slug));
+      actionsMenuRow(actMenu, 'users', slug, name);
     }
     actions.appendChild(actMenu);
     metaActions.appendChild(actions);
@@ -1049,10 +998,7 @@ async function enrichChannels() {
 function addChannelFilterOption(item, slug, title) {
   const menu = item.querySelector('.item-actions-menu');
   if (!menu || menu.querySelector('[data-channel-btn]')) return;
-  const row = actionsMenuRow(menu, 'Channel', title,
-    () => state.filters.channels[slug] !== undefined,
-    () => filterChannel(slug, title),
-    () => unfilterChannel(slug));
+  const row = actionsMenuRow(menu, 'channels', slug, title);
   row.querySelector('button').dataset.channelBtn = '1';
 }
 
@@ -1449,7 +1395,7 @@ el.viewToggle.addEventListener('click', () => {
 
 // Open/close, outside-click, and Escape dismissal are native popover
 // behavior; only positioning needs the no-anchor-support fallback.
-anchorFallback(el.filterBtn, el.filterDropdown, 'down');
+anchorFallback(el.filterBtn, el.filterDropdown, 'down', 'right');
 
 el.filterToggle.addEventListener('click', () => {
   state.filters.enabled = !state.filters.enabled;
@@ -1458,44 +1404,24 @@ el.filterToggle.addEventListener('click', () => {
   renderFilterUI();
 });
 
-// Restore the snapshot stashed by the last reset. Shared by the header Undo
-// button and the toast Undo so they can't double-fire (the first to run clears
-// filtersBackup; the second no-ops).
-function restoreFilters() {
-  if (!filtersBackup) return;
-  state.filters.domains = filtersBackup.domains;
-  state.filters.users = filtersBackup.users;
-  state.filters.channels = filtersBackup.channels;
-  filtersBackup = null;
-  saveFilters();
-  applyFilters();
-  renderFilterUI();
-  showToast('Filters restored', 'unmute');
-}
-
 el.filterReset.addEventListener('click', () => {
-  // After a reset the button doubles as Undo (renderFilterUI swaps the label
-  // while a backup exists): restore instead of clearing again.
-  if (filtersBackup) {
-    restoreFilters();
-    return;
+  const { domains, users, channels } = state.filters;
+  if (mutesBackup) {
+    Object.assign(state.filters, mutesBackup);
+    mutesBackup = null;
+  } else {
+    mutesBackup = { domains, users, channels };
+    Object.assign(state.filters, { domains: {}, users: {}, channels: {} });
   }
-
-  filtersBackup = {
-    domains: { ...state.filters.domains },
-    users: { ...state.filters.users },
-    channels: { ...state.filters.channels },
-  };
-
-  state.filters.domains = {};
-  state.filters.users = {};
-  state.filters.channels = {};
-
   saveFilters();
   applyFilters();
   renderFilterUI();
+});
 
-  showToast('All filters reset', 'mute', restoreFilters);
+el.filterDropdown.addEventListener('toggle', (e) => {
+  if (e.newState !== 'closed' || !mutesBackup) return;
+  mutesBackup = null;
+  renderFilterUI();
 });
 
 el.refresh.addEventListener('click', () => loadFeed({ reset: true }));
@@ -1580,7 +1506,7 @@ const SHORTCUTS = [
   { keys: ['?'],      group: 'General',    label: 'Show this shortcut sheet', run: () => toggleShortcuts() },
   { keys: ['j', 'k'], group: 'Navigation', label: 'Next / previous item',     repeatable: true, run: (e) => moveFocus(e.key, e.repeat) },
   { keys: ['g'],      group: 'View',       label: 'Toggle grid / list view',  run: () => setView(state.view === 'grid' ? 'list' : 'grid') },
-  { keys: ['f'],      group: 'View',       label: 'Toggle filters',           run: () => toggleFilters() },
+  { keys: ['f'],      group: 'View',       label: 'Show or hide muted',          run: () => toggleFilters() },
   { keys: ['r'],      group: 'Feed',       label: 'Refresh feed',             run: () => loadFeed({ reset: true }) },
 ];
 

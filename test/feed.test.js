@@ -56,3 +56,7 @@ for (const [ours, theirs] of [['scope', 'source'], ['sort', 'sort'], ['type', 't
     assert.deepEqual(menu, words[theirs]);
   });
 }
+
+test('Words: mute', () => {
+  assert.deepEqual(feed.MUTE_WORDS, words.mute);
+});

@@ -1014,6 +1014,18 @@ code {
   font-size: var(--text-ui);
   line-height: var(--leading);
 }
+/* A block's mute menu opens upward, joined to its button. */
+.item-actions .item-actions-menu {
+  bottom: calc(anchor(top) - 1px);
+  border-color: var(--border-active);
+  border-bottom-right-radius: 0;
+}
+.item-actions:has(.item-actions-menu:popover-open) .item-actions-btn {
+  color: var(--fg);
+  border-color: var(--border-active);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
 /* No enter/exit animation, by design. Are.na's Pulldown swaps state and the
    options are simply there — no fade, no slide, no shadow to imply a layer
    above the page. This also retires the transform/overlay/allow-discrete
@@ -1476,26 +1488,33 @@ code {
 
 /* ---- filter dropdown ---- */
 #filter-btn { anchor-name: --filter-anchor; }
+.filter-wrap:has(.filter-dropdown:popover-open) #filter-btn {
+  color: var(--fg);
+  border-color: var(--border-active);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
 .filter-dropdown {
   /* [popover]: reset UA top-layer defaults, anchor below the filter button */
   margin: 0;
   padding: 0;
   inset: auto;
   position-anchor: --filter-anchor;
-  /* Floating panel, not a joined Pulldown — stand it off the trigger so the
-     two boxes read as separate rather than as one seamed control. */
-  top: calc(anchor(bottom) + var(--space-1));
+  /* Joined to its button like the Pulldown menus: the -1px lays the panel's
+     border over the button's, so the two lines read as one. */
+  top: calc(anchor(bottom) - 1px);
   right: anchor(right);
-  width: 220px;
-  max-height: 260px;
+  width: 240px;
+  max-height: min(360px, 60vh);
   /* Flex column with a clipped body so the header pins and only the list
      scrolls (see .filter-list). */
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--bg);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-active);
   border-radius: var(--radius);
+  border-top-right-radius: 0;
   font-size: var(--text-ui);
   line-height: var(--leading);
 }
@@ -1544,6 +1563,7 @@ code {
   padding: var(--space-2) var(--space-4);
   cursor: pointer;
 }
+.filter-toggle-btn[hidden] { display: none; }
 .filter-toggle-btn:hover { border-color: var(--border-active); }
 .filter-list {
   padding: var(--space-1) 0;
@@ -1558,8 +1578,9 @@ code {
   font-size: var(--text-ui);
   color: var(--fg-muted);
   line-height: var(--leading);
-  white-space: pre-line;
 }
+.filter-empty p { margin: 0; }
+.filter-empty p + p { margin-top: var(--space-2); }
 .filter-section-label {
   font-size: var(--text-label);
   font-weight: 700;
@@ -1590,7 +1611,10 @@ code {
   /* Match the article-card icon buttons (✶✶ source, filter) to the nav's */
   .controls .icon-btn,
   .item-actions-btn,
-  .item-icon-btn {
+  .item-icon-btn,
+  .actions-menu-row button,
+  .filter-remove,
+  .toast-undo {
     width: 36px;
     height: 36px;
   }
@@ -1615,8 +1639,8 @@ code {
 }
 
 /* ---- toast ---- */
-/* Brief, non-blocking confirmation for filter add/remove (issue #35). Stacks
-   bottom-center; each toast auto-dismisses. Shadow over border for depth. */
+/* Brief, non-blocking confirmation after muting or unmuting (issue #35). Stacks
+   bottom-center; each toast auto-dismisses.  */
 .toast-region {
   position: fixed;
   left: 50%;
@@ -1679,11 +1703,11 @@ code {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--control-h);
+  height: var(--control-h);
   padding: 0;
-  border: none;
-  background: none;
+  border: 1px solid var(--border-control);
+  background: var(--bg);
   color: var(--fg-muted);
   cursor: pointer;
   border-radius: var(--radius);
@@ -1691,6 +1715,7 @@ code {
 }
 .toast-undo:hover {
   color: var(--fg);
+  border-color: var(--border-active);
 }
 .toast.show {
   opacity: 1;
