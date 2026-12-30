@@ -105,14 +105,14 @@ function domainHost(b) {
 function isMuted(filters, domain, slug, channel) {
   if (!filters.enabled) return false;
   if (domain) {
-    if (filters.domains[domain]) return true;
+    if (Object.hasOwn(filters.domains, domain)) return true;
     // Suffix match: m.youtube.com matches a filter for youtube.com
     for (const fd of Object.keys(filters.domains)) {
       if (domain.endsWith('.' + fd)) return true;
     }
   }
-  if (slug && filters.users[slug]) return true;
-  if (channel && filters.channels[channel]) return true;
+  if (slug && Object.hasOwn(filters.users, slug)) return true;
+  if (channel && Object.hasOwn(filters.channels, channel)) return true;
   return false;
 }
 

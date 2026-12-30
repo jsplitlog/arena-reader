@@ -24,6 +24,7 @@
     {"name": "Another channel", "mutes": {"enabled": true, "domains": [], "users": [], "channels": ["music"]}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": "reading", "hidden": false},
     {"name": "A channel that hasn't loaded yet", "mutes": {"enabled": true, "domains": [], "users": [], "channels": ["reading"]}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": false},
     {"name": "A block with no link, by someone else", "mutes": {"enabled": true, "domains": ["youtube.com"], "users": ["ben"], "channels": []}, "block": {"id": 1, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": false},
+    {"name": "Names that are also JavaScript words", "mutes": {"enabled": true, "domains": [], "users": [], "channels": []}, "block": {"id": 1, "source": {"url": "https://example.com/"}, "user": {"name": "constructor", "slug": "constructor"}}, "channel": "constructor", "hidden": false},
     {"name": "Mutes turned off", "mutes": {"enabled": false, "domains": ["youtube.com"], "users": ["ben"], "channels": ["reading"]}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ben", "slug": "ben"}}, "channel": "reading", "hidden": false}
   ],
   "channels": [
