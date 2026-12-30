@@ -1014,7 +1014,7 @@ code {
   font-size: var(--text-ui);
   line-height: var(--leading);
 }
-/* A block's mute menu opens upward, joined to its button. */
+/* A block's mute menu joins its button. It opens upward unless there's no room. */
 .item-actions .item-actions-menu {
   bottom: calc(anchor(top) - 1px);
   border-color: var(--border-active);
@@ -1025,6 +1025,15 @@ code {
   border-color: var(--border-active);
   border-top-left-radius: 0;
   border-top-right-radius: 0;
+}
+.item-actions.opens-down .item-actions-menu {
+  top: calc(anchor(bottom) - 1px);
+  bottom: auto;
+  border-bottom-right-radius: var(--radius);
+  border-top-right-radius: 0;
+}
+.item-actions.opens-down:has(.item-actions-menu:popover-open) .item-actions-btn {
+  border-radius: var(--radius) var(--radius) 0 0;
 }
 /* No enter/exit animation, by design. Are.na's Pulldown swaps state and the
    options are simply there — no fade, no slide, no shadow to imply a layer

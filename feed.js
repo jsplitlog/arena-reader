@@ -99,7 +99,25 @@ function sourceUrl(b) {
 function domainHost(b) {
   const url = sourceUrl(b);
   if (!url) return '';
-  try { return new URL(url).hostname.replace(/^(www|m|mobile|amp|l|lm)\./, ''); } catch (_) { return ''; }
+  try {
+    const { hostname } = new URL(url);
+    const site = hostname.replace(/^(www|m|mobile|amp|l|lm)\./, '');
+    return site.includes('.') ? site : hostname; // mobile.de is a site, not a mobile address
+  } catch (_) { return ''; }
+}
+
+// Saved mutes, whatever shape they were left in. The lists have no prototype, so
+// any name can be a key.
+function cleanMutes(saved) {
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const from = isObject(saved) ? saved : {};
+  const list = (v) => Object.assign(Object.create(null), isObject(v) ? v : {});
+  return {
+    enabled: from.enabled !== false,
+    domains: list(from.domains),
+    users: list(from.users),
+    channels: list(from.channels),
+  };
 }
 
 function isMuted(filters, domain, slug, channel) {
@@ -108,7 +126,7 @@ function isMuted(filters, domain, slug, channel) {
     if (Object.hasOwn(filters.domains, domain)) return true;
     // Suffix match: m.youtube.com matches a filter for youtube.com
     for (const fd of Object.keys(filters.domains)) {
-      if (domain.endsWith('.' + fd)) return true;
+      if (fd.includes('.') && domain.endsWith('.' + fd)) return true;
     }
   }
   if (slug && Object.hasOwn(filters.users, slug)) return true;
@@ -150,6 +168,6 @@ function channelUrl(ch) {
 if (typeof module !== 'undefined') {
   module.exports = {
     PER_PAGE, DEFAULT_SCOPE, DEFAULT_SORT, DEFAULT_TYPE, FILTER_DROPDOWNS, MUTE_WORDS,
-    searchUrl, hasMorePages, domainHost, isMuted, connectionsUrl, connectionInfo, channelUrl,
+    searchUrl, hasMorePages, domainHost, cleanMutes, isMuted, connectionsUrl, connectionInfo, channelUrl,
   };
 }

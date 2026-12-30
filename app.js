@@ -11,10 +11,9 @@ const FILTERS_KEY = 'arena_link_reader_filters';
 // so an exception would take the whole app down before anything renders.
 function readStoredFilters() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(FILTERS_KEY) || '{}');
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    return cleanMutes(JSON.parse(localStorage.getItem(FILTERS_KEY)));
   } catch (_) {
-    return {};
+    return cleanMutes();
   }
 }
 
@@ -27,18 +26,11 @@ const state = {
   type: DEFAULT_TYPE,
   scope: DEFAULT_SCOPE,
   view: localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list',
-  filters: Object.assign(
-    { enabled: true, domains: {}, users: {}, channels: {} },
-    readStoredFilters(),
-  ),
+  filters: readStoredFilters(),
   loading: false,
   hasMore: false,
   user: null,
 };
-
-// Ensure filter dimensions exist for legacy localStorage
-if (!state.filters.users) state.filters.users = {};
-if (!state.filters.channels) state.filters.channels = {};
 
 // Drop the retired Popular time-window prefs from older versions
 localStorage.removeItem('arena_link_reader_hotlinks');
@@ -162,10 +154,12 @@ function setNavHidden(hidden) {
 
 /* ---------- toast ---------- */
 // Brief, non-blocking confirmation (issue #35). Reusable for any future toast.
-function showToast(message, type = 'mute', onUndo = null) {
+// `about` says which mute it's for, so it can go when that mute changes.
+function showToast(message, type = 'mute', onUndo = null, about = '') {
   if (!message) return;
   const toast = document.createElement('div');
   toast.className = 'toast';
+  toast.dataset.about = about;
 
   // Left icon (Lucide Eye/Eye-off)
   const iconSpan = document.createElement('span');
@@ -209,6 +203,13 @@ function showToast(message, type = 'mute', onUndo = null) {
     toast.addEventListener('transitionend', drop, { once: true });
     setTimeout(drop, 400); // fallback if no transition fires
   }, 2400);
+}
+
+// An old Undo would act on a mute that has changed since. No `about` drops them all.
+function dropToasts(about) {
+  for (const toast of [...el.toastRegion.children]) {
+    if (!about || toast.dataset.about === about) toast.remove();
+  }
 }
 
 // On mobile the three selects are equal-width thirds whose label size
@@ -379,7 +380,7 @@ async function loadFiltersFromFile() {
     if (!res.ok) return;
     const data = await res.json();
     if (data && typeof data === 'object') {
-      state.filters = Object.assign({ enabled: true, domains: {}, users: {}, channels: {} }, data);
+      state.filters = cleanMutes(data);
       localStorage.setItem(FILTERS_KEY, JSON.stringify(state.filters));
     }
   } catch (_) {}
@@ -404,7 +405,9 @@ function mute(kind, key, name) {
   saveFilters();
   applyFilters({ animate: true });
   renderFilterUI();
-  showToast(`Muted ${name || key}`, 'mute', () => unmute(kind, key));
+  const about = `${kind}/${key}`;
+  dropToasts(about);
+  showToast(`Muted ${name || key}`, 'mute', () => unmute(kind, key), about);
 }
 
 function unmute(kind, key) {
@@ -414,7 +417,9 @@ function unmute(kind, key) {
   saveFilters();
   applyFilters();
   renderFilterUI();
-  showToast(`Unmuted ${(typeof name === 'string' && name) || key}`, 'unmute');
+  const about = `${kind}/${key}`;
+  dropToasts(about);
+  showToast(`Unmuted ${(typeof name === 'string' && name) || key}`, 'unmute', null, about);
 }
 
 function applyFilters(opts) {
@@ -570,7 +575,16 @@ function filterRow(label, onRemove, isDomain, host) {
   btn.innerHTML = X_ICON;
   btn.setAttribute('aria-label', `${MUTE_WORDS.unmute} ${label}`);
   btn.title = MUTE_WORDS.unmute;
-  btn.addEventListener('click', onRemove);
+  btn.addEventListener('click', () => {
+    const buttons = () => [...el.filterList.querySelectorAll('.filter-remove')];
+    const index = buttons().indexOf(btn);
+    const hadFocus = document.activeElement === btn;
+    onRemove();
+    if (!hadFocus) return;
+    // The list was rebuilt, so put focus on the row that took this one's place.
+    const left = buttons();
+    (left[Math.min(index, left.length - 1)] || el.filterBtn).focus();
+  });
   row.appendChild(btn);
 
   return row;
@@ -906,7 +920,15 @@ function renderItem(b) {
     actMenu.style.setProperty('position-anchor', `--act-${b.id}`);
     actBtn.style.setProperty('anchor-name', `--act-${b.id}`);
     actBtn.setAttribute('popovertarget', actMenu.id);
-    anchorFallback(actBtn, actMenu, 'up', 'right');
+    // Up, unless there's too little room above and more below.
+    const opensDown = () => {
+      const { top, bottom } = actBtn.getBoundingClientRect();
+      return top < 260 && window.innerHeight - bottom > top;
+    };
+    actMenu.addEventListener('beforetoggle', (e) => {
+      if (e.newState === 'open') actions.classList.toggle('opens-down', opensDown());
+    });
+    anchorFallback(actBtn, actMenu, () => (opensDown() ? 'down' : 'up'), 'right');
     if (domain) {
       actionsMenuRow(actMenu, 'domains', domain, domainDisplay);
     }
@@ -1411,14 +1433,15 @@ el.filterReset.addEventListener('click', () => {
     mutesBackup = null;
   } else {
     mutesBackup = { domains, users, channels };
-    Object.assign(state.filters, { domains: {}, users: {}, channels: {} });
+    state.filters = cleanMutes({ enabled: state.filters.enabled });
   }
+  dropToasts();
   saveFilters();
   applyFilters();
   renderFilterUI();
 });
 
-el.filterDropdown.addEventListener('toggle', (e) => {
+el.filterDropdown.addEventListener('beforetoggle', (e) => {
   if (e.newState !== 'closed' || !mutesBackup) return;
   mutesBackup = null;
   renderFilterUI();

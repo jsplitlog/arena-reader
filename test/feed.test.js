@@ -60,3 +60,16 @@ for (const [ours, theirs] of [['scope', 'source'], ['sort', 'sort'], ['type', 't
 test('Words: mute', () => {
   assert.deepEqual(feed.MUTE_WORDS, words.mute);
 });
+
+test('Saved mutes in any shape', () => {
+  const empty = JSON.stringify({ enabled: true, domains: {}, users: {}, channels: {} });
+  for (const saved of [null, [], 'x', {}, { domains: null, users: [], channels: 'x' }]) {
+    assert.equal(JSON.stringify(feed.cleanMutes(saved)), empty);
+  }
+  const kept = { enabled: false, domains: { 'a.com': true }, users: { ana: 'Ana' }, channels: {} };
+  assert.equal(JSON.stringify(feed.cleanMutes(kept)), JSON.stringify(kept));
+  const mutes = feed.cleanMutes({});
+  mutes.users['__proto__'] = 'Name';
+  assert.equal(feed.isMuted(mutes, '', '__proto__', null), true);
+  assert.equal(feed.isMuted(feed.cleanMutes(JSON.parse(JSON.stringify(mutes))), '', '__proto__', null), true);
+});
