@@ -1,0 +1,58 @@
+// The web app against shared/. Run with: node --test
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const feed = require('../feed.js');
+const cases = require('../shared/feed-cases.json');
+const words = require('../shared/words.json');
+
+// A URL's address and its parameters, whatever order they come in.
+const parts = (url) => {
+  const u = new URL(url);
+  return [u.origin + u.pathname, Object.fromEntries([...u.searchParams].sort())];
+};
+
+for (const c of cases.requests) {
+  test(`Request: ${c.name}`, () => {
+    const url = feed.searchUrl({ scope: c.source, sort: c.sort, type: c.type }, c.page);
+    assert.deepEqual(parts(url), parts(c.url));
+  });
+}
+
+test('The first case is what the app opens with', () => {
+  const { source, sort, type } = cases.requests[0];
+  assert.deepEqual([feed.DEFAULT_SCOPE, feed.DEFAULT_SORT, feed.DEFAULT_TYPE], [source, sort, type]);
+});
+
+test('Request: a block\'s channels', () => {
+  assert.deepEqual(parts(feed.connectionsUrl(cases.connectionsRequest.blockId)), parts(cases.connectionsRequest.url));
+});
+
+for (const c of cases.mutes) {
+  test(`Mute: ${c.name}`, () => {
+    const on = (list) => Object.fromEntries(list.map((value) => [value, value]));
+    const { enabled, domains, users, channels } = c.mutes;
+    const mutes = { enabled, domains: on(domains), users: on(users), channels: on(channels) };
+    assert.equal(feed.isMuted(mutes, feed.domainHost(c.block), c.block.user.slug, c.channel), c.hidden);
+  });
+}
+
+for (const c of cases.channels) {
+  test(`Channel: ${c.name}`, () => {
+    const { channel, count } = feed.connectionInfo(c.response);
+    assert.deepEqual(channel && { title: channel.title, url: feed.channelUrl(channel) }, c.channel);
+    assert.equal(count, c.count);
+  });
+}
+
+for (const c of cases.pages) {
+  test(`Pages: ${c.name}`, () => {
+    assert.equal(feed.hasMorePages({ has_more_pages: c.has_more_pages }, c.blocks), c.more);
+  });
+}
+
+for (const [ours, theirs] of [['scope', 'source'], ['sort', 'sort'], ['type', 'type']]) {
+  test(`Words: ${theirs}`, () => {
+    const menu = Object.fromEntries(feed.FILTER_DROPDOWNS[ours].options.map((o) => [o.v, o.t]));
+    assert.deepEqual(menu, words[theirs]);
+  });
+}

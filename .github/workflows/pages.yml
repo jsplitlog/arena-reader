@@ -1,4 +1,4 @@
-# Deploys the site to GitHub Pages, adding Areal from jsplitlog/areal-fonts.
+# Checks the site, then deploys it to GitHub Pages, adding Areal from jsplitlog/areal-fonts.
 name: Deploy Pages
 
 on:
@@ -16,7 +16,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh scripts/check.sh
+
   deploy:
+    needs: check
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -36,6 +43,7 @@ jobs:
         run: |
           mkdir _site
           rsync -a --exclude='.*' --exclude=server.py --exclude=README.md \
+            --exclude=/shared --exclude=/test --exclude=/scripts \
             --exclude=assets/screenshots site/ _site/
           mkdir -p _site/assets/fonts
           cp "fonts/ABC Areal/WOFF2/ABCArealVariable.woff2" _site/assets/fonts/

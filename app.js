@@ -1,57 +1,11 @@
 /*
  * Are.na Link Reader
+ * The feed's rules are in feed.js, which loads first.
  */
 
-const API_BASE = 'https://api.are.na/v3';
 const TOKEN_KEY = 'arena_link_reader_token';
 const VIEW_KEY = 'arena_link_reader_view';
 const FILTERS_KEY = 'arena_link_reader_filters';
-const PER_PAGE = 50;
-
-// Popular = blocks created in this window, ranked by all-time connection
-// count. One opinionated query — the v3 search API can't rank by *recent*
-// connection activity, and a user-facing window picker only obscured that
-// (see issue #22). The sort-dropdown option is currently removed pending a
-// rework; setting state.sort = 'popular' still works end to end.
-const POPULAR_WINDOW_DAYS = 30;
-
-// Default landing filter: My Network · Created · Links
-const DEFAULT_SCOPE = 'network';
-const DEFAULT_SORT = 'created_at_desc';
-const DEFAULT_TYPE = 'Link';
-
-// Option lists for the custom scope/sort/type dropdowns that replace the native
-// <select>s. Value + label, in display order — mirrors the old <option> markup.
-// `label` names the control for the trigger's aria-label.
-const FILTER_DROPDOWNS = {
-  scope: {
-    label: 'Source',
-    options: [
-      { v: 'network', t: 'My Network' },
-      { v: 'me', t: 'My Are.na' },
-      { v: 'all', t: 'All Are.na' },
-    ],
-  },
-  sort: {
-    label: 'Sort',
-    options: [
-      { v: 'created_at_desc', t: 'Created' },
-      { v: 'updated_at_desc', t: 'Updated' },
-      { v: 'random', t: 'Random' },
-    ],
-  },
-  type: {
-    label: 'Type',
-    options: [
-      { v: 'Link', t: 'Links' },
-      { v: 'Image', t: 'Images' },
-      { v: 'Embed', t: 'Embeds' },
-      { v: 'Attachment', t: 'Attachments' },
-      { v: 'Text', t: 'Text' },
-      { v: 'Block', t: 'All' },
-    ],
-  },
-};
 
 // A corrupted stored value must not throw here — this runs at module scope,
 // so an exception would take the whole app down before anything renders.
@@ -290,28 +244,8 @@ function fitSelectLabels() {
 }
 
 /* ---------- API ---------- */
-function searchUrl(page) {
-  const isPopular = state.sort === 'popular';
-  const params = new URLSearchParams({
-    query: '*',
-    type: state.type,
-    sort: isPopular ? 'connections_count_desc' : state.sort,
-    per: String(PER_PAGE),
-    page: String(page),
-  });
-  if (isPopular) {
-    const since = new Date(Date.now() - POPULAR_WINDOW_DAYS * 86400000).toISOString();
-    params.set('after', since);
-  }
-  // scope mapping — API accepts: all, my, following
-  if (state.scope === 'network') params.set('scope', 'following');
-  else if (state.scope === 'me') params.set('scope', 'my');
-  // 'all' → omit scope (defaults to all)
-  return `${API_BASE}/search?${params.toString()}`;
-}
-
 async function fetchPage(page) {
-  const res = await fetch(searchUrl(page), {
+  const res = await fetch(searchUrl(state, page), {
     headers: {
       Authorization: `Bearer ${state.token}`,
       Accept: 'application/json',
@@ -365,10 +299,6 @@ function blockImage(b) {
   return (variant && (variant.src || variant.url)) || img.src || null;
 }
 
-function sourceUrl(b) {
-  return (b.source && b.source.url) || null;
-}
-
 function blockUrl(b) {
   return `https://www.are.na/block/${b.id}`;
 }
@@ -380,12 +310,6 @@ function domainLabel(b) {
   const url = sourceUrl(b);
   if (!url) return '';
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch (_) { return ''; }
-}
-
-function domainHost(b) {
-  const url = sourceUrl(b);
-  if (!url) return '';
-  try { return new URL(url).hostname.replace(/^(www|m|mobile|amp|l|lm)\./, ''); } catch (_) { return ''; }
 }
 
 function faviconUrl(domain) {
@@ -462,17 +386,7 @@ async function loadFiltersFromFile() {
 }
 
 function isItemFiltered(domain, slug, channel) {
-  if (!state.filters.enabled) return false;
-  if (domain) {
-    if (state.filters.domains[domain]) return true;
-    // Suffix match: m.youtube.com matches a filter for youtube.com
-    for (const fd of Object.keys(state.filters.domains)) {
-      if (domain.endsWith('.' + fd)) return true;
-    }
-  }
-  if (slug && state.filters.users[slug]) return true;
-  if (channel && state.filters.channels[channel]) return true;
-  return false;
+  return isMuted(state.filters, domain, slug, channel);
 }
 
 function filterDomain(domain, displayName) {
@@ -1077,31 +991,13 @@ function dot() {
 // One request per block (channel + count come from the same connections
 // response) — the previous two-fetch version doubled the request volume and
 // brushed the free tier's documented 120 req/min limit.
-//
-// Attribution shows the first channel the block was connected to (issue #31).
-// A block only comes into existence by being connected to a channel, so the
-// oldest connection is the adding user's first channel by construction.
-// The v3 endpoint returns plain Channel objects ordered by *connection*
-// creation time (`sort` accepts exactly created_at_desc — the default — and
-// created_at_asc; anything else is a 400). The items carry no connector and
-// no connection timestamp — their created_at is the channel's own creation
-// date — so the API's ascending order is the only usable signal and must not
-// be re-sorted client-side. When the original connection was deleted or is
-// in a private channel, this degrades to the oldest connection still visible
-// to the viewer.
 async function fetchConnectionInfo(blockId) {
   try {
-    const res = await fetch(`${API_BASE}/blocks/${blockId}/connections?per=1&sort=created_at_asc`, {
+    const res = await fetch(connectionsUrl(blockId), {
       headers: { Authorization: `Bearer ${state.token}`, Accept: 'application/json' },
     });
     if (!res.ok) return null;
-    const data = await res.json();
-    const meta = data.meta || {};
-    const first = Array.isArray(data.data) && data.data[0];
-    return {
-      channel: first ? { title: first.title, slug: first.slug, userSlug: (first.owner && first.owner.slug) || '' } : null,
-      count: meta.total_count ?? meta.total ?? (Array.isArray(data.data) ? data.data.length : 0),
-    };
+    return connectionInfo(await res.json());
   } catch (_) { return null; }
 }
 
@@ -1119,9 +1015,7 @@ async function enrichChannels() {
     const ch = info.channel;
     if (ch) {
       const link = document.createElement('a');
-      link.href = ch.userSlug
-        ? `https://www.are.na/${ch.userSlug}/${ch.slug}`
-        : `https://www.are.na/channel/${ch.slug || ''}`;
+      link.href = channelUrl(ch);
       link.target = '_blank'; link.rel = 'noopener';
       link.textContent = ch.title || ch.slug || '';
       link.title = link.textContent;
@@ -1317,7 +1211,7 @@ async function loadFeed({ reset }) {
     for (const b of blocks) frag.appendChild(renderItem(b));
     el.feed.appendChild(frag);
 
-    state.hasMore = meta.has_more_pages ?? (blocks.length === PER_PAGE);
+    state.hasMore = hasMorePages(meta, blocks.length);
     if (state.hasMore) state.page += 1;
 
     if (el.feed.children.length === 0) {

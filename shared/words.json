@@ -1,0 +1,12 @@
+{
+  "source": { "network": "My Network", "me": "My Are.na", "all": "All Are.na" },
+  "sort": { "created_at_desc": "Created", "updated_at_desc": "Updated", "random": "Random" },
+  "type": {
+    "Link": "Links",
+    "Image": "Images",
+    "Embed": "Embeds",
+    "Attachment": "Attachments",
+    "Text": "Text",
+    "Block": "All"
+  }
+}

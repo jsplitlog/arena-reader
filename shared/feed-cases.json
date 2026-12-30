@@ -1,0 +1,41 @@
+{
+  "requests": [
+    {"name": "The feed as it first opens", "source": "network", "sort": "created_at_desc", "type": "Link", "page": 1, "url": "https://api.are.na/v3/search?query=*&type=Link&sort=created_at_desc&per=50&page=1&scope=following"},
+    {"name": "The next page", "source": "network", "sort": "created_at_desc", "type": "Link", "page": 2, "url": "https://api.are.na/v3/search?query=*&type=Link&sort=created_at_desc&per=50&page=2&scope=following"},
+    {"name": "My Are.na, by last update", "source": "me", "sort": "updated_at_desc", "type": "Image", "page": 1, "url": "https://api.are.na/v3/search?query=*&type=Image&sort=updated_at_desc&per=50&page=1&scope=my"},
+    {"name": "All Are.na sends no scope", "source": "all", "sort": "random", "type": "Embed", "page": 1, "url": "https://api.are.na/v3/search?query=*&type=Embed&sort=random&per=50&page=1"},
+    {"name": "Attachments", "source": "network", "sort": "created_at_desc", "type": "Attachment", "page": 1, "url": "https://api.are.na/v3/search?query=*&type=Attachment&sort=created_at_desc&per=50&page=1&scope=following"},
+    {"name": "Text", "source": "me", "sort": "created_at_desc", "type": "Text", "page": 1, "url": "https://api.are.na/v3/search?query=*&type=Text&sort=created_at_desc&per=50&page=1&scope=my"},
+    {"name": "Every type is Block", "source": "all", "sort": "created_at_desc", "type": "Block", "page": 1, "url": "https://api.are.na/v3/search?query=*&type=Block&sort=created_at_desc&per=50&page=1"}
+  ],
+  "connectionsRequest": {"blockId": 42, "url": "https://api.are.na/v3/blocks/42/connections?per=1&sort=created_at_asc"},
+  "mutes": [
+    {"name": "No mutes", "mutes": {"enabled": true, "domains": [], "users": [], "channels": []}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": false},
+    {"name": "A muted site", "mutes": {"enabled": true, "domains": ["youtube.com"], "users": [], "channels": []}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": true},
+    {"name": "Another site", "mutes": {"enabled": true, "domains": ["youtube.com"], "users": [], "channels": []}, "block": {"id": 1, "source": {"url": "https://example.com/"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": false},
+    {"name": "The site's mobile address", "mutes": {"enabled": true, "domains": ["youtube.com"], "users": [], "channels": []}, "block": {"id": 1, "source": {"url": "https://m.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": true},
+    {"name": "A subdomain of a muted site", "mutes": {"enabled": true, "domains": ["youtube.com"], "users": [], "channels": []}, "block": {"id": 1, "source": {"url": "https://music.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": true},
+    {"name": "A site that only ends the same", "mutes": {"enabled": true, "domains": ["youtube.com"], "users": [], "channels": []}, "block": {"id": 1, "source": {"url": "https://notyoutube.com/"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": false},
+    {"name": "The main site, when only a subdomain is muted", "mutes": {"enabled": true, "domains": ["music.youtube.com"], "users": [], "channels": []}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": false},
+    {"name": "Capitals in the address", "mutes": {"enabled": true, "domains": ["youtube.com"], "users": [], "channels": []}, "block": {"id": 1, "source": {"url": "https://WWW.YouTube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": true},
+    {"name": "A muted person", "mutes": {"enabled": true, "domains": [], "users": ["ben"], "channels": []}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ben", "slug": "ben"}}, "channel": null, "hidden": true},
+    {"name": "Another person", "mutes": {"enabled": true, "domains": [], "users": ["ben"], "channels": []}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": false},
+    {"name": "A muted channel", "mutes": {"enabled": true, "domains": [], "users": [], "channels": ["reading"]}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": "reading", "hidden": true},
+    {"name": "Another channel", "mutes": {"enabled": true, "domains": [], "users": [], "channels": ["music"]}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": "reading", "hidden": false},
+    {"name": "A channel that hasn't loaded yet", "mutes": {"enabled": true, "domains": [], "users": [], "channels": ["reading"]}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": false},
+    {"name": "A block with no link, by someone else", "mutes": {"enabled": true, "domains": ["youtube.com"], "users": ["ben"], "channels": []}, "block": {"id": 1, "user": {"name": "ana", "slug": "ana"}}, "channel": null, "hidden": false},
+    {"name": "Mutes turned off", "mutes": {"enabled": false, "domains": ["youtube.com"], "users": ["ben"], "channels": ["reading"]}, "block": {"id": 1, "source": {"url": "https://www.youtube.com/watch?v=1"}, "user": {"name": "ben", "slug": "ben"}}, "channel": "reading", "hidden": false}
+  ],
+  "channels": [
+    {"name": "The first channel in the answer, and how many there are", "response": {"data": [{"title": "Reading", "slug": "reading", "owner": {"slug": "ana"}}], "meta": {"total_count": 12}}, "channel": {"title": "Reading", "url": "https://www.are.na/ana/reading"}, "count": 12},
+    {"name": "The answer's order wins, not the channels' own dates", "response": {"data": [{"title": "New", "slug": "new", "owner": {"slug": "ana"}, "created_at": "2026-01-01T00:00:00Z"}, {"title": "Old", "slug": "old", "owner": {"slug": "ana"}, "created_at": "2015-01-01T00:00:00Z"}], "meta": {"total_count": 2}}, "channel": {"title": "New", "url": "https://www.are.na/ana/new"}, "count": 2},
+    {"name": "A channel without an owner", "response": {"data": [{"title": "Reading", "slug": "reading"}], "meta": {"total_count": 1}}, "channel": {"title": "Reading", "url": "https://www.are.na/channel/reading"}, "count": 1},
+    {"name": "No channel it can see", "response": {"data": [], "meta": {"total_count": 0}}, "channel": null, "count": 0}
+  ],
+  "pages": [
+    {"name": "Are.na says there's more", "blocks": 10, "has_more_pages": true, "more": true},
+    {"name": "Are.na says that's all, on a full page", "blocks": 50, "has_more_pages": false, "more": false},
+    {"name": "Are.na doesn't say, on a full page", "blocks": 50, "has_more_pages": null, "more": true},
+    {"name": "Are.na doesn't say, on a short page", "blocks": 49, "has_more_pages": null, "more": false}
+  ]
+}
