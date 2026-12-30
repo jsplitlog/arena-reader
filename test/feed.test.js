@@ -8,7 +8,7 @@ const words = require('../shared/words.json');
 // A URL's address and its parameters, whatever order they come in.
 const parts = (url) => {
   const u = new URL(url);
-  return [u.origin + u.pathname, Object.fromEntries([...u.searchParams].sort())];
+  return [u.origin + u.pathname, [...u.searchParams].map((p) => p.join('=')).sort()];
 };
 
 for (const c of cases.requests) {

@@ -67,5 +67,5 @@ for (const [name, path] of Object.entries(SIZES)) {
 
 // Tokens are drawn at 16px to the rem.
 test('Size: --radius', () => {
-  assert.equal(parseFloat(light['--radius']) * 16, read('radius.control').value);
+  assert.equal(light['--radius'], `${read('radius.control').value / 16}rem`);
 });
