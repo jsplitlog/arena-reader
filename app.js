@@ -5,6 +5,7 @@
 
 const TOKEN_KEY = 'arena_link_reader_token';
 const VIEW_KEY = 'arena_link_reader_view';
+const FEED_CHOICES_KEY = 'arena_link_reader_feed_choices';
 const FILTERS_KEY = 'arena_link_reader_filters';
 
 // A corrupted stored value must not throw here — this runs at module scope,
@@ -17,20 +18,35 @@ function readStoredFilters() {
   }
 }
 
+function readFeedChoices() {
+  try {
+    return cleanFeedChoices(JSON.parse(localStorage.getItem(FEED_CHOICES_KEY)));
+  } catch (_) {
+    return cleanFeedChoices();
+  }
+}
+
+function saveFeedChoices() {
+  const { scope, sort, type } = state;
+  localStorage.setItem(FEED_CHOICES_KEY, JSON.stringify({ scope, sort, type }));
+}
+
 const state = {
   // Both auth paths store via saveToken(): sessionStorage by default,
   // localStorage when "Remember on this device" is checked.
   token: sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || '',
   page: 1,
-  sort: DEFAULT_SORT,
-  type: DEFAULT_TYPE,
-  scope: DEFAULT_SCOPE,
+  ...readFeedChoices(),
   view: localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list',
   filters: readStoredFilters(),
   loading: false,
+  emptyAutoPages: 0,
   hasMore: false,
   user: null,
 };
+
+let feedRequest;
+let accountRequest;
 
 // Drop the retired Popular time-window prefs from older versions
 localStorage.removeItem('arena_link_reader_hotlinks');
@@ -245,8 +261,9 @@ function fitSelectLabels() {
 }
 
 /* ---------- API ---------- */
-async function fetchPage(page) {
+async function fetchPage(page, signal) {
   const res = await fetch(searchUrl(state, page), {
+    signal,
     headers: {
       Authorization: `Bearer ${state.token}`,
       Accept: 'application/json',
@@ -605,6 +622,7 @@ function onSelect(key, value) {
   // this, it needlessly reloads the feed and drops the scroll position.
   if (state[key] === value) return;
   state[key] = value;
+  saveFeedChoices();
   el[key].setValue(value);
   fitSelectLabels();
   loadFeed({ reset: true });
@@ -967,9 +985,10 @@ function dot() {
 // One request per block (channel + count come from the same connections
 // response) — the previous two-fetch version doubled the request volume and
 // brushed the free tier's documented 120 req/min limit.
-async function fetchConnectionInfo(blockId) {
+async function fetchConnectionInfo(blockId, signal) {
   try {
     const res = await fetch(connectionsUrl(blockId), {
+      signal,
       headers: { Authorization: `Bearer ${state.token}`, Accept: 'application/json' },
     });
     if (!res.ok) return null;
@@ -977,15 +996,12 @@ async function fetchConnectionInfo(blockId) {
   } catch (_) { return null; }
 }
 
-async function enrichChannels() {
-  const spans = el.feed.querySelectorAll('.meta-channel[data-block-id]');
-  const work = [...spans].filter((s) => !s.dataset.done);
-  await Promise.all(work.map(async (span) => {
-    const id = span.getAttribute('data-block-id');
-    span.dataset.done = '1';
-    const item = span.closest('.item');
-    const info = await fetchConnectionInfo(id);
-    if (!info) return;
+async function enrichChannels(items, signal) {
+  await Promise.all(items.map(async (item) => {
+    const span = item.querySelector('.meta-channel[data-block-id]');
+    if (!span) return;
+    const info = await fetchConnectionInfo(span.dataset.blockId, signal);
+    if (signal.aborted || !el.feed.contains(item) || !info) return;
 
     const ch = info.channel;
     if (ch) {
@@ -998,7 +1014,7 @@ async function enrichChannels() {
 
       // The channel resolves after the item renders, so tag the item now,
       // expose a "Filter [channel]" option, and re-evaluate filtering.
-      if (item && ch.slug) {
+      if (ch.slug) {
         item.setAttribute('data-channel', ch.slug);
         addChannelFilterOption(item, ch.slug, ch.title || ch.slug);
         item.classList.toggle('filtered', isItemFiltered(
@@ -1052,12 +1068,17 @@ function friendlyError(err) {
 
 /* ---------- user info ---------- */
 async function fetchMe() {
+  accountRequest?.abort();
+  accountRequest = new AbortController();
+  const { signal } = accountRequest;
   try {
     const res = await fetch(`${API_BASE}/me`, {
+      signal,
       headers: { Authorization: `Bearer ${state.token}`, Accept: 'application/json' },
     });
     if (!res.ok) return;
     const u = await res.json();
+    if (signal.aborted) return;
     state.user = {
       name: userName(u),
       slug: userSlug(u),
@@ -1136,8 +1157,8 @@ function sentinelNearViewport() {
 
 function maybeLoadMore() {
   if (!state.token || !state.hasMore || state.loading) return;
-  if (!sentinelNearViewport()) return;
-  loadFeed({ reset: false });
+  if (state.emptyAutoPages >= MAX_EMPTY_AUTO_PAGES || !sentinelNearViewport()) return;
+  loadFeed({ reset: false, automatic: true });
 }
 
 const feedObserver = ('IntersectionObserver' in window)
@@ -1154,69 +1175,72 @@ function setLoadingMore(on) {
 }
 
 /* ---------- feed loading ---------- */
-async function loadFeed({ reset }) {
-  if (state.loading) return;
-  state.loading = true;
-  el.feed.setAttribute('aria-busy', 'true');
+function setFeedLoading(on) {
+  state.loading = on;
+  el.loadmore.disabled = on;
+  if (on) el.feed.setAttribute('aria-busy', 'true');
+  else el.feed.removeAttribute('aria-busy');
+}
+
+async function loadFeed({ reset, automatic = false }) {
+  if (!state.token || (!reset && (state.loading || !state.hasMore))) return;
+  feedRequest?.abort();
+  feedRequest = new AbortController();
+  const { signal } = feedRequest;
+  setFeedLoading(true);
 
   if (reset) {
     state.page = 1;
-    el.feed.innerHTML = '';
-    el.loadmore.hidden = true;
+    state.hasMore = false;
+    state.emptyAutoPages = 0;
+    el.feed.replaceChildren();
+    setLoadingMore(false);
     showSkeleton({ shimmer: true });
   } else {
     setLoadingMore(true);
   }
 
-  el.loadmore.disabled = true;
   setStatus('');
 
   try {
-    const data = await fetchPage(state.page);
+    const data = await fetchPage(state.page, signal);
+    if (signal.aborted) return;
     const blocks = Array.isArray(data.data) ? data.data : [];
-    const meta = data.meta || {};
 
     if (reset) hideSkeleton();
 
-    const frag = document.createDocumentFragment();
-    for (const b of blocks) frag.appendChild(renderItem(b));
-    el.feed.appendChild(frag);
+    const items = blocks.map(renderItem);
+    el.feed.append(...items);
 
-    state.hasMore = hasMorePages(meta, blocks.length);
-    if (state.hasMore) state.page += 1;
+    // Wait to decide whether to auto-load again. Channel mutes can hide rows
+    // that were visible when the search response arrived.
+    await enrichChannels(items, signal);
+    if (signal.aborted) return;
 
-    if (el.feed.children.length === 0) {
+    const addedVisible = items.some((item) => !item.matches('.filtered, .removing'));
+    state.emptyAutoPages = nextEmptyAutoPages(state.emptyAutoPages, { automatic, addedVisible });
+    state.hasMore = hasMorePages(data.meta || {}, blocks.length);
+    if (state.hasMore) {
+      state.page += 1;
+      requestAnimationFrame(() => {
+        if (!signal.aborted) maybeLoadMore();
+      });
+    } else {
       const empty = document.createElement('div');
       empty.className = 'empty';
       empty.textContent = 'Nothing here.';
       el.feed.appendChild(empty);
-      el.loadmore.hidden = true;
-      state.hasMore = false;
-    } else {
-      el.loadmore.hidden = !state.hasMore;
     }
-
-    // Enrich in background (don't block UI); counts ride along when the
-    // sort is 'popular'.
-    enrichChannels();
-
-    // Keep filling while the sentinel is still in view (e.g. a short first
-    // page, or many items hidden by filters).
-    if (state.hasMore) requestAnimationFrame(maybeLoadMore);
   } catch (err) {
+    if (signal.aborted) return;
     if (reset) hideSkeleton();
+    if (err instanceof ApiError && err.status === 401) signOut();
     setStatus(friendlyError(err), 'error');
-    if (err instanceof ApiError && err.status === 401) {
-      state.token = '';
-      clearToken();
-      showAuth(true);
-      showSkeleton({ shimmer: false });
-    }
   } finally {
-    state.loading = false;
-    el.loadmore.disabled = false;
-    el.feed.removeAttribute('aria-busy');
-    setLoadingMore(false);
+    if (!signal.aborted) {
+      setFeedLoading(false);
+      setLoadingMore(false);
+    }
   }
 }
 
@@ -1380,18 +1404,25 @@ el.settingsToggle.addEventListener('click', () => showAuth(!el.auth.classList.co
 el.authOverlay.addEventListener('click', () => { if (state.token) showAuth(false); });
 el.authClose.addEventListener('click', () => { if (state.token) showAuth(false); });
 
-document.getElementById('sign-out').addEventListener('click', () => {
+function signOut() {
+  feedRequest?.abort();
+  accountRequest?.abort();
   state.token = '';
   state.user = null;
+  state.page = 1;
   state.hasMore = false;
+  state.emptyAutoPages = 0;
   clearToken();
-  el.feed.innerHTML = '';
-  el.loadmore.hidden = true;
-  el.loadmoreSpinner.hidden = true;
+  el.feed.replaceChildren();
+  setFeedLoading(false);
+  setLoadingMore(false);
+  setStatus('');
   showAuth(true);
   // Return to the flat preview skeleton behind the modal.
   showSkeleton({ shimmer: false });
-});
+}
+
+document.getElementById('sign-out').addEventListener('click', signOut);
 
 // scope/sort/type selection is handled by onSelect (wired per option in
 // buildFilterDropdown): it updates state, the trigger label, the label fit,
@@ -1399,9 +1430,8 @@ document.getElementById('sign-out').addEventListener('click', () => {
 
 // Clicking the title returns to the default landing filter: My Network · Created · Links
 function goToDefaultFeed() {
-  state.scope = DEFAULT_SCOPE;
-  state.sort = DEFAULT_SORT;
-  state.type = DEFAULT_TYPE;
+  Object.assign(state, cleanFeedChoices());
+  saveFeedChoices();
   el.scope.setValue(state.scope);
   el.sort.setValue(state.sort);
   el.type.setValue(state.type);

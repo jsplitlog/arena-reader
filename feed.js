@@ -6,6 +6,7 @@
 
 const API_BASE = 'https://api.are.na/v3';
 const PER_PAGE = 50;
+const MAX_EMPTY_AUTO_PAGES = 2;
 
 // Popular = blocks created in this window, ranked by all-time connection
 // count. One opinionated query — the v3 search API can't rank by *recent*
@@ -51,6 +52,20 @@ const FILTER_DROPDOWNS = {
     ],
   },
 };
+
+function cleanFeedChoices(saved) {
+  const choices = { scope: DEFAULT_SCOPE, sort: DEFAULT_SORT, type: DEFAULT_TYPE };
+  for (const [key, { options }] of Object.entries(FILTER_DROPDOWNS)) {
+    const value = saved?.[key];
+    if (options.some((option) => option.v === value)) choices[key] = value;
+  }
+  return choices;
+}
+
+function nextEmptyAutoPages(previous, { automatic, addedVisible }) {
+  if (addedVisible) return 0;
+  return previous + Number(automatic);
+}
 
 // Words for muting. shared/words.json holds the same ones for every version.
 const MUTE_WORDS = {
@@ -170,6 +185,7 @@ function channelUrl(ch) {
 if (typeof module !== 'undefined') {
   module.exports = {
     PER_PAGE, DEFAULT_SCOPE, DEFAULT_SORT, DEFAULT_TYPE, FILTER_DROPDOWNS, MUTE_WORDS,
+    cleanFeedChoices, MAX_EMPTY_AUTO_PAGES, nextEmptyAutoPages,
     searchUrl, hasMorePages, domainHost, cleanMutes, isMuted, connectionsUrl, connectionInfo, channelUrl,
   };
 }

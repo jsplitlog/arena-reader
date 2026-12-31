@@ -73,3 +73,21 @@ test('Saved mutes in any shape', () => {
   assert.equal(feed.isMuted(mutes, '', '__proto__', null), true);
   assert.equal(feed.isMuted(feed.cleanMutes(JSON.parse(JSON.stringify(mutes))), '', '__proto__', null), true);
 });
+
+test('Saved feed choices must still be in the menus', () => {
+  assert.deepEqual(feed.cleanFeedChoices({ scope: 'all', sort: 'random', type: 'Block' }),
+    { scope: 'all', sort: 'random', type: 'Block' });
+  assert.deepEqual(feed.cleanFeedChoices({ scope: 'retired', sort: 'popular', type: 'Image' }),
+    { scope: 'network', sort: 'created_at_desc', type: 'Image' });
+  assert.deepEqual(feed.cleanFeedChoices(null), { scope: 'network', sort: 'created_at_desc', type: 'Link' });
+});
+
+test('Two empty automatic pages exhaust the budget until a page adds visible blocks', () => {
+  const emptyAuto = { automatic: true, addedVisible: false };
+  const afterFirst = feed.nextEmptyAutoPages(0, emptyAuto);
+  assert.equal(afterFirst, 1);
+  const afterSecond = feed.nextEmptyAutoPages(afterFirst, emptyAuto);
+  assert.equal(afterSecond, feed.MAX_EMPTY_AUTO_PAGES);
+  assert.equal(feed.nextEmptyAutoPages(afterSecond, { automatic: false, addedVisible: false }), afterSecond);
+  assert.equal(feed.nextEmptyAutoPages(afterSecond, { automatic: false, addedVisible: true }), 0);
+});
