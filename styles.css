@@ -1624,7 +1624,7 @@ code {
   .item-icon-btn,
   .actions-menu-row button,
   .filter-remove,
-  .toast-undo {
+  .toast .toast-undo {
     width: 36px;
     height: 36px;
   }
