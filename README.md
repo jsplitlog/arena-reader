@@ -5,15 +5,15 @@ Simple [Are.na][A] feed reader.
 [J.Split][A/JS], product designer & collaborator in Chicago, IL.  
 
 ## What?
-| My Network | My Are.na | All Are.na | Filters |
+| My Network | My Are.na | All Are.na | Muted |
 | :--: | :--: | :--: | :--: |
-| ![List](assets/screenshots/mobile_light_my-network_created_links_list.png) | ![Grid](assets/screenshots/mobile_light_my-arena_created_embeds_grid.png) | ![All blocks](assets/screenshots/mobile_light_all-arena_created_all.png) | ![Filters](assets/screenshots/mobile_light_all-arena_created_links_list_filter.png) |
+| ![List](assets/screenshots/mobile_light_my-network_created_links_list.png) | ![Grid](assets/screenshots/mobile_light_my-arena_created_embeds_grid.png) | ![All blocks](assets/screenshots/mobile_light_all-arena_created_all.png) | ![Muted](assets/screenshots/mobile_light_all-arena_created_links_list_filter.png) |
 
 **✶✶ Reader** is a simple feed for browsing content on [are.na][A] inspired by RSS reading conventions.
 
 Show blocks in a feed from your network, yourself, or everyone. Sort content by block **creation date**, recently updated status, or randomly. Filter by links, images, embeds, attachments, text, or all. Navigate with familiar keyboard shortcuts like `j/k` for next and previous feed entries, `tab` for cycling between controls and content, and `?` to view the rest.
 
-When browsing the feed easily jump to source URLs, blocks, users, or channels. Blocks added to multiple channels in a row will display the first channel they were added to instead of appearing multiple times in the feed. Apply temporary mutes to users, channels, or domains to declutter your feed. These don't affect who you follow or mute on are.na and are easy to reset and undo.
+When browsing the feed easily jump to source URLs, blocks, users, or channels. Blocks added to multiple channels in a row will display the first channel they were added to instead of appearing multiple times in the feed. Mute sites, people, or channels to declutter your feed. This doesn't affect who you follow or mute on are.na and is easy to turn off and undo.
 
 ## Where?
 [arena-reader.jsplit.me][JS/A]
