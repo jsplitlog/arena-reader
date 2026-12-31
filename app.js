@@ -926,7 +926,12 @@ function renderItem(b) {
       return top < 260 && window.innerHeight - bottom > top;
     };
     actMenu.addEventListener('beforetoggle', (e) => {
-      if (e.newState === 'open') actions.classList.toggle('opens-down', opensDown());
+      if (e.newState !== 'open') return;
+      const down = opensDown();
+      const { top, bottom } = actBtn.getBoundingClientRect();
+      actions.classList.toggle('opens-down', down);
+      // On a short screen neither side fits it all, so the menu scrolls.
+      actMenu.style.maxHeight = `${Math.floor(down ? window.innerHeight - bottom : top) - 4}px`;
     });
     anchorFallback(actBtn, actMenu, () => (opensDown() ? 'down' : 'up'), 'right');
     if (domain) {

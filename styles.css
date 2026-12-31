@@ -1017,6 +1017,7 @@ code {
 /* A block's mute menu joins its button. It opens upward unless there's no room. */
 .item-actions .item-actions-menu {
   bottom: calc(anchor(top) - 1px);
+  overflow-y: auto;
   border-color: var(--border-active);
   border-bottom-right-radius: 0;
 }

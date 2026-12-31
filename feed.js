@@ -100,9 +100,11 @@ function domainHost(b) {
   const url = sourceUrl(b);
   if (!url) return '';
   try {
-    const { hostname } = new URL(url);
+    const hostname = new URL(url).hostname.replace(/\.$/, '');
     const site = hostname.replace(/^(www|m|mobile|amp|l|lm)\./, '');
-    return site.includes('.') ? site : hostname; // mobile.de is a site, not a mobile address
+    // mobile.de and mobile.co.uk are sites, not mobile addresses.
+    const isEnding = !site.includes('.') || /^(ac|co|com|edu|gov|net|org)\.[a-z]{2}$/.test(site);
+    return isEnding ? hostname : site;
   } catch (_) { return ''; }
 }
 
