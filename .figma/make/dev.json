@@ -1,0 +1,16 @@
+{
+  "restartOn": [
+    "index.html",
+    "manifest.json",
+    "styles.css",
+    "oauth.js",
+    "feed.js",
+    "app.js",
+    "assets/icon-*",
+    "assets/icon.svg",
+    "assets/fonts/*.woff2",
+    ".figma/make/demo.js",
+    ".figma/make/dev",
+    ".figma/make/stage-site"
+  ]
+}

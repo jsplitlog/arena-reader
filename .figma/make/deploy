@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+sh scripts/check.sh
+sh .figma/make/stage-site dist
+[[ -f dist/index.html ]] || {
+  echo "Expected static site at dist/index.html" >&2
+  exit 1
+}
+figma make deploy --build-dir dist

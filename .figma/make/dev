@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+
+# Match the hosted site. server.py is for loopback use only: it accepts
+# unauthenticated filter writes, while the hosted app uses browser storage.
+sh .figma/make/stage-site .figma-preview
+
+# Are.na can't sign in at a preview's address, so the preview shows a sample feed.
+# Only this preview gets it. The deploy scripts don't add it.
+cp .figma/make/demo.js .figma-preview/demo.js
+python3 -I - <<'PY'
+from pathlib import Path
+page = Path('.figma-preview/index.html')
+html = page.read_text(encoding='utf-8')
+first = '<script src="oauth.js'
+if first not in html:
+    raise SystemExit('index.html no longer loads oauth.js first')
+page.write_text(html.replace(first, '<script src="demo.js"></script>\n  ' + first, 1), encoding='utf-8')
+PY
+exec python3 -u -m http.server "${PORT:?}" --bind 0.0.0.0 --directory .figma-preview

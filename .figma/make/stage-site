@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+
+output=${1:?Expected a site output directory}
+case "$output" in
+  .figma-preview|dist) ;;
+  *) echo "Unexpected site output directory: $output" >&2; exit 1 ;;
+esac
+rm -rf -- "$output"
+mkdir -p "$output/assets"
+cp index.html manifest.json styles.css oauth.js feed.js app.js "$output/"
+cp assets/icon.svg assets/icon-180.png assets/icon-192.png assets/icon-512.png "$output/assets/"
+
+# Only use locally supplied fonts; never fetch the private GitHub Pages assets.
+for font in ABCArealVariable.woff2 ABCArealSemiMonoVariable.woff2; do
+  if [ -f "assets/fonts/$font" ]; then
+    mkdir -p "$output/assets/fonts"
+    cp "assets/fonts/$font" "$output/assets/fonts/"
+  fi
+done

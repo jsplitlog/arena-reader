@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+# No third-party dependencies: Python serves the site; Node runs its checks.
+command -v python3 >/dev/null
+command -v node >/dev/null

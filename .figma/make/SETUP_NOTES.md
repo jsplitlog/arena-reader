@@ -1,0 +1,6 @@
+# Are.na Reader in Figma Code
+
+- **Are.na sign-in:** The app uses a public OAuth client with PKCE and derives its callback from the browser's exact HTTPS origin and path. The repository documents callbacks for the existing production site and loopback development only. The Are.na OAuth application owner must register the exact Figma preview URL and, before any future publish, the intended production URL. No Figma environment variable replaces this registration. Until the new callback is registered and tested, loading the sign-in screen does not verify access to the feed.
+- **Fonts:** The GitHub Pages workflow gets ABC Areal from a separate private repository. Those files aren't in this import. Figma uses the site's existing font fallbacks unless the owner supplies licensed copies at the existing `assets/fonts/` paths and permits serving them on the target site. Do not commit the font binaries or reuse the GitHub Pages deploy key in Figma.
+- **Filters:** Figma preview and static publishing use the existing browser-storage path, just like GitHub Pages. The loopback-only Python development server's unauthenticated file-write endpoint is not exposed.
+- **Sample feed:** The preview can't sign in, so `.figma/make/dev` adds `demo.js`, which answers Are.na requests with made-up blocks. No token or account is involved. The `deploy` script doesn't include it.
