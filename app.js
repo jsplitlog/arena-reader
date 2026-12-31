@@ -978,7 +978,6 @@ async function fetchConnectionInfo(blockId) {
 }
 
 async function enrichChannels() {
-  const showCounts = state.sort === 'popular';
   const spans = el.feed.querySelectorAll('.meta-channel[data-block-id]');
   const work = [...spans].filter((s) => !s.dataset.done);
   await Promise.all(work.map(async (span) => {
@@ -1010,8 +1009,7 @@ async function enrichChannels() {
       }
     }
 
-    // Connection count rides along on the channel line when sort is 'popular'.
-    if (showCounts && info.count >= 2) {
+    if (ch && info.count >= 2) {
       span.appendChild(dot());
       const badge = document.createElement('span');
       badge.className = 'connection-badge';
