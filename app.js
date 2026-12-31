@@ -28,7 +28,9 @@ function readFeedChoices() {
 
 function saveFeedChoices() {
   const { scope, sort, type } = state;
-  localStorage.setItem(FEED_CHOICES_KEY, JSON.stringify({ scope, sort, type }));
+  try {
+    localStorage.setItem(FEED_CHOICES_KEY, JSON.stringify({ scope, sort, type }));
+  } catch (_) { /* The current visit still uses the in-memory choices. */ }
 }
 
 const state = {
@@ -46,6 +48,9 @@ const state = {
 };
 
 let feedRequest;
+let channelRequests;
+let feedLoaded = false;
+let emptyMessage;
 let accountRequest;
 
 // Drop the retired Popular time-window prefs from older versions
@@ -432,15 +437,15 @@ function unmute(kind, key) {
   const name = state.filters[kind][key];
   delete state.filters[kind][key];
   saveFilters();
-  applyFilters();
+  applyFilters({ canReveal: true });
   renderFilterUI();
   const about = `${kind}/${key}`;
   dropToasts(about);
   showToast(`Unmuted ${(typeof name === 'string' && name) || key}`, 'unmute', null, about);
 }
 
-function applyFilters(opts) {
-  const animate = !!(opts && opts.animate) && !prefersReducedMotion();
+function applyFilters({ animate = false, canReveal = false } = {}) {
+  animate = animate && !prefersReducedMotion();
   let outIndex = 0;
   el.feed.querySelectorAll('.item').forEach((item) => {
     const d = item.getAttribute('data-domain') || '';
@@ -457,6 +462,11 @@ function applyFilters(opts) {
       item.style.transitionDelay = '';
     }
   });
+  updateEmptyMessage();
+  if (canReveal) {
+    state.emptyAutoPages = 0;
+    requestAnimationFrame(maybeLoadMore);
+  }
 }
 
 // Animate a newly-filtered item out (subtle fade + upward drift), then drop it
@@ -477,6 +487,7 @@ function animateItemOut(item, index) {
     const u = item.getAttribute('data-user') || '';
     const c = item.getAttribute('data-channel') || '';
     item.classList.toggle('filtered', isItemFiltered(d, u, c));
+    if (el.feed.contains(item)) updateEmptyMessage();
   };
   function onEnd(e) {
     if (e.target === item && e.propertyName === 'opacity') finalize();
@@ -893,7 +904,7 @@ function renderItem(b) {
   authorLine.appendChild(metaLink(name, uUrl));
   lead.appendChild(authorLine);
 
-  // Channel/collection line — populated asynchronously by enrichChannels()
+  // Channel/collection line — populated asynchronously by enrichChannel()
   const channelSpan = document.createElement('span');
   channelSpan.className = 'meta-channel';
   channelSpan.setAttribute('data-block-id', String(b.id));
@@ -996,44 +1007,46 @@ async function fetchConnectionInfo(blockId, signal) {
   } catch (_) { return null; }
 }
 
-async function enrichChannels(items, signal) {
-  await Promise.all(items.map(async (item) => {
-    const span = item.querySelector('.meta-channel[data-block-id]');
-    if (!span) return;
-    const info = await fetchConnectionInfo(span.dataset.blockId, signal);
-    if (signal.aborted || !el.feed.contains(item) || !info) return;
+async function enrichChannel(item, signal) {
+  const span = item.querySelector('.meta-channel[data-block-id]');
+  if (!span) return;
+  const lookupSignal = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+  const info = await fetchConnectionInfo(span.dataset.blockId, lookupSignal);
+  if (signal.aborted || !el.feed.contains(item) || !info) return;
 
-    const ch = info.channel;
-    if (ch) {
-      const link = document.createElement('a');
-      link.href = channelUrl(ch);
-      link.target = '_blank'; link.rel = 'noopener';
-      link.textContent = ch.title || ch.slug || '';
-      link.title = link.textContent;
-      span.appendChild(link);
+  const ch = info.channel;
+  if (ch) {
+    const link = document.createElement('a');
+    link.href = channelUrl(ch);
+    link.target = '_blank'; link.rel = 'noopener';
+    link.textContent = ch.title || ch.slug || '';
+    link.title = link.textContent;
+    span.appendChild(link);
 
-      // The channel resolves after the item renders, so tag the item now,
-      // expose a "Filter [channel]" option, and re-evaluate filtering.
-      if (ch.slug) {
-        item.setAttribute('data-channel', ch.slug);
-        addChannelFilterOption(item, ch.slug, ch.title || ch.slug);
-        item.classList.toggle('filtered', isItemFiltered(
-          item.getAttribute('data-domain') || '',
-          item.getAttribute('data-user') || '',
-          ch.slug,
-        ));
+    // The channel resolves after the item renders, so tag the item now,
+    // expose a "Filter [channel]" option, and re-evaluate filtering.
+    if (ch.slug) {
+      item.setAttribute('data-channel', ch.slug);
+      addChannelFilterOption(item, ch.slug, ch.title || ch.slug);
+      if (!item.matches('.filtered, .removing') && isItemFiltered(
+        item.getAttribute('data-domain') || '',
+        item.getAttribute('data-user') || '',
+        ch.slug,
+      )) {
+        item.classList.add('filtered');
+        updateEmptyMessage();
       }
     }
+  }
 
-    if (ch && info.count >= 2) {
-      span.appendChild(dot());
-      const badge = document.createElement('span');
-      badge.className = 'connection-badge';
-      badge.textContent = String(info.count);
-      badge.title = `${info.count} connections`;
-      span.appendChild(badge);
-    }
-  }));
+  if (ch && info.count >= 2) {
+    span.appendChild(dot());
+    const badge = document.createElement('span');
+    badge.className = 'connection-badge';
+    badge.textContent = String(info.count);
+    badge.title = `${info.count} connections`;
+    span.appendChild(badge);
+  }
 }
 
 function addChannelFilterOption(item, slug, title) {
@@ -1044,18 +1057,46 @@ function addChannelFilterOption(item, slug, title) {
 }
 
 /* ---------- status helpers ---------- */
-function setStatus(message, kind) {
-  if (!message) { el.status.hidden = true; el.status.textContent = ''; el.status.className = 'status'; return; }
-  el.status.hidden = false;
-  el.status.className = `status ${kind || ''}`.trim();
-  el.status.textContent = message;
+function renderMessage(element, { title, text }) {
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  const detail = document.createElement('div');
+  detail.textContent = text;
+  element.replaceChildren(heading, detail);
+}
+
+function updateEmptyMessage() {
+  if (!feedLoaded || el.feed.querySelector('.item:not(.filtered), .item.removing')) {
+    emptyMessage?.remove();
+    emptyMessage = null;
+    return;
+  }
+
+  const message = el.feed.firstElementChild
+    ? MESSAGE_WORDS[state.hasMore ? 'mutedMore' : 'muted']
+    : MESSAGE_WORDS.empty;
+  if (!emptyMessage) {
+    emptyMessage = document.createElement('div');
+    emptyMessage.className = 'empty';
+    emptyMessage.setAttribute('role', 'status');
+    el.feed.after(emptyMessage);
+  }
+  renderMessage(emptyMessage, message);
+}
+
+function setStatus(message, kind, { inAuth = false } = {}) {
+  if (inAuth) el.oauthConnect.before(el.status);
+  else if (el.auth.contains(el.status)) el.skeleton.before(el.status);
+  el.status.hidden = !message;
+  el.status.className = kind ? `status ${kind}` : 'status';
+  if (message && typeof message === 'object') renderMessage(el.status, message);
+  else el.status.textContent = message;
 }
 
 function friendlyError(err) {
   if (err instanceof ApiError) {
+    if (Object.hasOwn(MESSAGE_WORDS, err.status)) return MESSAGE_WORDS[err.status];
     switch (err.status) {
-      case 401: return 'Token rejected (401). Please re-enter your token.';
-      case 402: case 403: return `Access denied (${err.status}). May require Are.na Premium.`;
       case 429: {
         const wait = err.resetAt ? Math.max(0, Math.ceil(err.resetAt - Date.now() / 1000)) : 0;
         return wait ? `Rate limited (429). Try again in ${wait}s.` : 'Rate limited (429). Wait and retry.';
@@ -1190,6 +1231,10 @@ async function loadFeed({ reset, automatic = false }) {
   setFeedLoading(true);
 
   if (reset) {
+    channelRequests?.abort();
+    channelRequests = new AbortController();
+    feedLoaded = false;
+    updateEmptyMessage();
     state.page = 1;
     state.hasMore = false;
     state.emptyAutoPages = 0;
@@ -1212,30 +1257,40 @@ async function loadFeed({ reset, automatic = false }) {
     const items = blocks.map(renderItem);
     el.feed.append(...items);
 
-    // Wait to decide whether to auto-load again. Channel mutes can hide rows
-    // that were visible when the search response arrived.
-    await enrichChannels(items, signal);
-    if (signal.aborted) return;
-
-    const addedVisible = items.some((item) => !item.matches('.filtered, .removing'));
-    state.emptyAutoPages = nextEmptyAutoPages(state.emptyAutoPages, { automatic, addedVisible });
     state.hasMore = hasMorePages(data.meta || {}, blocks.length);
+    feedLoaded = true;
+    updateEmptyMessage();
+
+    const isVisible = (item) => !item.matches('.filtered, .removing');
+    const channelSignal = channelRequests.signal;
+    const lookups = items.map((item) => enrichChannel(item, channelSignal));
+    // A visible row counts once its channel is known. An empty automatic
+    // page can only be counted after every candidate has settled.
+    if (automatic && state.hasMore && state.filters.enabled
+        && Object.keys(state.filters.channels).length > 0 && items.some(isVisible)) {
+      await new Promise((resolve, reject) => {
+        const checked = lookups.map((lookup, i) => lookup.then(() => {
+          if (isVisible(items[i])) resolve();
+        }));
+        Promise.all(checked).then(resolve, reject);
+      });
+      if (signal.aborted) return;
+    }
+
+    const addedVisible = items.some(isVisible);
+    state.emptyAutoPages = nextEmptyAutoPages(state.emptyAutoPages, { automatic, addedVisible });
     if (state.hasMore) {
       state.page += 1;
       requestAnimationFrame(() => {
         if (!signal.aborted) maybeLoadMore();
       });
-    } else {
-      const empty = document.createElement('div');
-      empty.className = 'empty';
-      empty.textContent = 'Nothing here.';
-      el.feed.appendChild(empty);
     }
   } catch (err) {
     if (signal.aborted) return;
     if (reset) hideSkeleton();
-    if (err instanceof ApiError && err.status === 401) signOut();
-    setStatus(friendlyError(err), 'error');
+    const signedOut = err instanceof ApiError && err.status === 401;
+    if (signedOut) signOut();
+    setStatus(friendlyError(err), 'error', { inAuth: signedOut });
   } finally {
     if (!signal.aborted) {
       setFeedLoading(false);
@@ -1406,6 +1461,9 @@ el.authClose.addEventListener('click', () => { if (state.token) showAuth(false);
 
 function signOut() {
   feedRequest?.abort();
+  channelRequests?.abort();
+  feedLoaded = false;
+  updateEmptyMessage();
   accountRequest?.abort();
   state.token = '';
   state.user = null;
@@ -1455,7 +1513,7 @@ anchorFallback(el.filterBtn, el.filterDropdown, 'down', 'right');
 el.filterToggle.addEventListener('click', () => {
   state.filters.enabled = !state.filters.enabled;
   saveFilters();
-  applyFilters();
+  applyFilters({ canReveal: !state.filters.enabled });
   renderFilterUI();
 });
 
@@ -1470,7 +1528,7 @@ el.filterReset.addEventListener('click', () => {
   }
   dropToasts();
   saveFilters();
-  applyFilters();
+  applyFilters({ canReveal: true });
   renderFilterUI();
 });
 

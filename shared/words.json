@@ -22,5 +22,13 @@
       "users": { "one": "Person", "many": "People" },
       "channels": { "one": "Channel", "many": "Channels" }
     }
+  },
+  "messages": {
+    "empty": { "title": "No blocks.", "text": "Try another source or type." },
+    "mutedMore": { "title": "Everything here is muted.", "text": "Load more, or change what’s muted." },
+    "muted": { "title": "Everything here is muted.", "text": "Change what’s muted to see more." },
+    "402": { "title": "Are.na Premium required.", "text": "This feed uses Are.na search, which is for Premium accounts." },
+    "403": { "title": "Are.na denied access.", "text": "Try another source." },
+    "401": { "title": "You’re signed out.", "text": "Sign in to Are.na again." }
   }
 }

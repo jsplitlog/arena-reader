@@ -61,6 +61,10 @@ test('Words: mute', () => {
   assert.deepEqual(feed.MUTE_WORDS, words.mute);
 });
 
+test('Words: messages', () => {
+  assert.deepEqual(feed.MESSAGE_WORDS, words.messages);
+});
+
 test('Saved mutes in any shape', () => {
   const empty = JSON.stringify({ enabled: true, domains: {}, users: {}, channels: {} });
   for (const saved of [null, [], 'x', {}, { domains: null, users: [], channels: 'x' }]) {

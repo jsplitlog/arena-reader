@@ -83,6 +83,15 @@ const MUTE_WORDS = {
   },
 };
 
+const MESSAGE_WORDS = {
+  empty: { title: 'No blocks.', text: 'Try another source or type.' },
+  mutedMore: { title: 'Everything here is muted.', text: 'Load more, or change what’s muted.' },
+  muted: { title: 'Everything here is muted.', text: 'Change what’s muted to see more.' },
+  402: { title: 'Are.na Premium required.', text: 'This feed uses Are.na search, which is for Premium accounts.' },
+  403: { title: 'Are.na denied access.', text: 'Try another source.' },
+  401: { title: 'You’re signed out.', text: 'Sign in to Are.na again.' },
+};
+
 function searchUrl({ scope, sort, type }, page) {
   const isPopular = sort === 'popular';
   const params = new URLSearchParams({
@@ -184,7 +193,7 @@ function channelUrl(ch) {
 // Only the tests have `module`. In the page, these are plain globals for app.js.
 if (typeof module !== 'undefined') {
   module.exports = {
-    PER_PAGE, DEFAULT_SCOPE, DEFAULT_SORT, DEFAULT_TYPE, FILTER_DROPDOWNS, MUTE_WORDS,
+    PER_PAGE, DEFAULT_SCOPE, DEFAULT_SORT, DEFAULT_TYPE, FILTER_DROPDOWNS, MUTE_WORDS, MESSAGE_WORDS,
     cleanFeedChoices, MAX_EMPTY_AUTO_PAGES, nextEmptyAutoPages,
     searchUrl, hasMorePages, domainHost, cleanMutes, isMuted, connectionsUrl, connectionInfo, channelUrl,
   };

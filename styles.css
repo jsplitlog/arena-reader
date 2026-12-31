@@ -1420,7 +1420,6 @@ code {
   .loadmore-spinner { animation-duration: 1.4s; }
 }
 
-.item:not(.filtered):not(.removing) ~ .empty { display: none; }
 .empty {
   text-align: center;
   color: var(--fg-muted);
